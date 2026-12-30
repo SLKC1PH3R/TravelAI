@@ -283,6 +283,8 @@ const fr = {
     google: "Se connecter avec Google",
     demo: "Voir une démo",
     disclaimer: "En te connectant, tu acceptes que TravelAI associe ton compte à l'UUID anonyme généré par la Lens Snapchat.",
+    webviewBlockedTitle: "Ouvre ce lien dans ton navigateur",
+    webviewBlockedDesc: "La connexion Google ne fonctionne pas dans le navigateur intégré de Snapchat. Ouvre ce lien dans ton navigateur pour te connecter.",
   },
 
   splash: {
@@ -297,8 +299,9 @@ const fr = {
       placeholder: "nom d'utilisateur Snapchat",
       next: "Suivant",
       hint: "Appuie sur Suivant pour continuer !",
-      previewHint: "Vérifie que c'est bien toi avant de continuer",
-      previewNotFound: "Profil introuvable ou privé",
+      verify: "Vérifier",
+      verifying: "Vérification…",
+      previewNotFound: "Profil introuvable ou privé — vérifie ton pseudo",
     },
     password: {
       enterTitle: "Saisir le mot de passe",

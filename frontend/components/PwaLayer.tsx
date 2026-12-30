@@ -2,20 +2,12 @@
 
 import { useEffect, useState } from "react";
 import { useLocale } from "@/contexts/LocaleContext";
+import { isStandalone, isSnapchatWebview, isIosDevice, openInSystemBrowser } from "@/lib/webview";
 
 type BeforeInstallPromptEvent = Event & {
   prompt: () => Promise<void>;
   userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
 };
-
-function isStandalone(): boolean {
-  if (typeof window === "undefined") return false;
-  return (
-    window.matchMedia("(display-mode: standalone)").matches ||
-    // iOS Safari
-    (window.navigator as unknown as { standalone?: boolean }).standalone === true
-  );
-}
 
 export default function PwaLayer() {
   const { dict } = useLocale();
@@ -38,13 +30,10 @@ export default function PwaLayer() {
     const ua = navigator.userAgent || "";
     const standalone = isStandalone();
 
-    const snap = /Snapchat/i.test(ua);
-    const ios = /iPhone|iPad|iPod/i.test(ua);
+    const snap = isSnapchatWebview();
+    const ios = isIosDevice();
     setIsIos(ios);
-
-    if (snap && !standalone) {
-      setIsSnapWebview(true);
-    }
+    setIsSnapWebview(snap);
 
     // iOS Safari (vrai navigateur, pas une webview, pas deja installe) -> tuto manuel.
     const iosSafari = ios && /Safari/i.test(ua) && !/CriOS|FxiOS|EdgiOS/i.test(ua);
@@ -101,14 +90,6 @@ export default function PwaLayer() {
     }
   }
 
-  function openInBrowser() {
-    try {
-      window.open(window.location.href, "_blank", "noopener");
-    } catch {
-      /* certaines webviews bloquent window.open : l'utilisateur suit le hint texte */
-    }
-  }
-
   const showWebviewBanner = isSnapWebview && !webviewDismissed;
   const showInstallCard =
     !installDismissed && !isSnapWebview && (installEvent !== null || showIosInstall);
@@ -142,7 +123,7 @@ export default function PwaLayer() {
           </div>
           {!isIos && (
             <button
-              onClick={openInBrowser}
+              onClick={openInSystemBrowser}
               style={{
                 flexShrink: 0,
                 background: "#FFFC00",

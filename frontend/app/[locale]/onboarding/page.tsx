@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -157,6 +157,7 @@ function FlowConnector() {
 
 type OnboardingStep = "login" | "pseudo";
 type PasswordStage = "enter" | "confirm" | "connecting";
+type VerifyStatus = "idle" | "verifying" | "success" | "error";
 
 function OnboardingPageInner() {
   const router = useRouter();
@@ -175,7 +176,8 @@ function OnboardingPageInner() {
   const [showPseudo, setShowPseudo] = useState(false);
   const [showConfirmPseudo, setShowConfirmPseudo] = useState(false);
   const [cardHeight, setCardHeight] = useState<number | null>(null);
-  const [debouncedLogin, setDebouncedLogin] = useState("");
+  const [verifyStatus, setVerifyStatus] = useState<VerifyStatus>("idle");
+  const [verifiedUsername, setVerifiedUsername] = useState("");
   const loginFaceRef = useRef<HTMLDivElement>(null);
   const pseudoFaceRef = useRef<HTMLDivElement>(null);
 
@@ -220,29 +222,36 @@ function OnboardingPageInner() {
     return () => observer.disconnect();
   }, [step, passwordStage]);
 
-  // Apercu du profil Snapchat via le widget d'embed officiel (cote client).
-  // Debounce 650ms : on ne monte le widget qu'une fois la saisie terminee.
+  // Verification du profil Snapchat : declenchee UNIQUEMENT au clic sur "Verifier"
+  // (plus de debounce automatique). Si on modifie le pseudo apres coup, on repasse
+  // en "idle" pour forcer une nouvelle verification.
   useEffect(() => {
-    if (isDemo) {
-      setDebouncedLogin("");
-      return;
+    if (login.trim() !== verifiedUsername) {
+      setVerifyStatus("idle");
     }
-    const trimmed = login.trim();
-    if (trimmed.length < 2) {
-      setDebouncedLogin("");
-      return;
-    }
-    const timer = setTimeout(() => setDebouncedLogin(trimmed), 650);
-    return () => clearTimeout(timer);
-  }, [login, isDemo]);
+  }, [login, verifiedUsername]);
+
+  const handleVerifyResult = useCallback((ok: boolean) => {
+    // Ne prend en compte le resultat que si on attend encore (evite qu'un
+    // resultat tardif ecrase un reset du a une edition du champ).
+    setVerifyStatus((s) => (s === "verifying" ? (ok ? "success" : "error") : s));
+  }, []);
 
   if (showSplash) {
     return <SplashScreen />;
   }
 
+  function handleVerify() {
+    const u = login.trim();
+    if (!u) return;
+    setVerifiedUsername(u);
+    setVerifyStatus("verifying");
+  }
+
   function handleNextStep(e: React.FormEvent) {
     e.preventDefault();
     if (!login.trim()) return;
+    if (!isDemo && verifyStatus !== "success") return;
     setShowHint(false);
     setStep("pseudo");
   }
@@ -339,14 +348,16 @@ function OnboardingPageInner() {
       ? dict.onboarding.password.hintEnter
       : dict.onboarding.password.hintConfirm;
 
+  const showThird = !isDemo && step === "login" && verifyStatus === "success";
+
   return (
     <div className="ta-onb-root">
       <style>{CSS}</style>
-      {!isDemo && <Script src="https://www.snapchat.com/embed.js" strategy="lazyOnload" />}
+      {!isDemo && <Script src="https://www.snapchat.com/embed.js" strategy="afterInteractive" />}
       <div style={{ position: "absolute", top: 20, right: 20 }}>
         <LanguageSwitcher />
       </div>
-      <div style={{ width: "100%", maxWidth: 900, display: "flex", flexDirection: "column", alignItems: "center" }}>
+      <div style={{ width: "100%", maxWidth: showThird ? 1140 : 900, display: "flex", flexDirection: "column", alignItems: "center", transition: "max-width 0.3s ease" }}>
         <Link href={`/${locale}`} style={{ display: "flex", alignItems: "center", gap: 9, textDecoration: "none", marginBottom: 32 }}>
           <Image
             src="/voyageur.jpg"
@@ -358,7 +369,7 @@ function OnboardingPageInner() {
           <span style={{ fontSize: 18, fontWeight: 700, color: "#0D0D0D", letterSpacing: "-0.4px" }}>{dict.common.brand}</span>
         </Link>
 
-        <div className="ta-onb-flex">
+        <div className="ta-onb-flex" style={{ maxWidth: showThird ? 1140 : undefined }}>
           <GoogleProfileCard demoMode={isDemoMode} />
 
           <FlowConnector />
@@ -391,33 +402,68 @@ function OnboardingPageInner() {
                   <label style={{ fontSize: 11, fontWeight: 700, color: "#8A8A8A", display: "block", marginBottom: 6, textTransform: "uppercase", letterSpacing: "0.06em" }}>
                     {dict.onboarding.linkAccount.label}
                   </label>
-                  <input
-                    className="ta-onb-input"
-                    value={login}
-                    onChange={isDemo ? undefined : (e) => setLogin(e.target.value)}
-                    readOnly={isDemo}
-                    placeholder={dict.onboarding.linkAccount.placeholder}
-                    required
-                    style={{ marginBottom: !isDemo && debouncedLogin ? 12 : 20 }}
-                  />
-
-                  {!isDemo && debouncedLogin && (
-                    <div style={{ marginBottom: 16 }}>
-                      <div
-                        className="ta-onb-hint-popup"
-                        style={{ display: "flex", justifyContent: "center", background: "#FAFAFA", border: "1px solid rgba(0,0,0,0.08)", borderRadius: 12, padding: 10, overflow: "hidden" }}
+                  <div style={{ display: "flex", gap: 8, marginBottom: 14 }}>
+                    <input
+                      className="ta-onb-input"
+                      value={login}
+                      onChange={isDemo ? undefined : (e) => setLogin(e.target.value)}
+                      readOnly={isDemo}
+                      placeholder={dict.onboarding.linkAccount.placeholder}
+                      required
+                      style={{ flex: 1, minWidth: 0, marginBottom: 0 }}
+                    />
+                    {!isDemo && (
+                      <button
+                        type="button"
+                        onClick={handleVerify}
+                        disabled={!login.trim() || verifyStatus === "verifying"}
+                        className="ta-onb-submit"
+                        style={{
+                          flexShrink: 0,
+                          background: "#0D0D0D",
+                          border: "none",
+                          borderRadius: 10,
+                          padding: "0 16px",
+                          fontSize: 13,
+                          fontWeight: 700,
+                          color: "#fff",
+                          cursor: "pointer",
+                        }}
                       >
-                        <SnapEmbed key={debouncedLogin} username={debouncedLogin} />
-                      </div>
-                      <p style={{ margin: "8px 2px 0", fontSize: 12, color: "#6B6B6B", textAlign: "center", lineHeight: 1.45 }}>
-                        {dict.onboarding.linkAccount.previewHint}
-                      </p>
+                        {dict.onboarding.linkAccount.verify}
+                      </button>
+                    )}
+                  </div>
+
+                  {!isDemo && verifyStatus === "verifying" && (
+                    <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 9, marginBottom: 16 }}>
+                      <div className="ta-onb-spinner" style={{ width: 15, height: 15, borderWidth: 2 }} />
+                      <span style={{ fontSize: 12.5, color: "#6B6B6B" }}>{dict.onboarding.linkAccount.verifying}</span>
+                    </div>
+                  )}
+
+                  {!isDemo && verifyStatus === "error" && (
+                    <div className="ta-onb-hint-popup" style={{ display: "flex", alignItems: "flex-start", gap: 8, background: "#FFF8E6", border: "1px solid #F0E0A8", borderRadius: 10, padding: "10px 12px", marginBottom: 16 }}>
+                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#9A7B10" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0, marginTop: 1 }}>
+                        <circle cx="12" cy="12" r="10" />
+                        <line x1="12" y1="8" x2="12" y2="12" />
+                        <line x1="12" y1="16" x2="12.01" y2="16" />
+                      </svg>
+                      <p style={{ margin: 0, fontSize: 12, color: "#7A6210", lineHeight: 1.45 }}>{dict.onboarding.linkAccount.previewNotFound}</p>
+                    </div>
+                  )}
+
+                  {/* Sonde cachee : monte l'embed hors-ecran pour detecter le chargement
+                      sans faire apparaitre la 3e carte tant que le succes n'est pas confirme. */}
+                  {!isDemo && verifyStatus === "verifying" && (
+                    <div aria-hidden style={{ position: "absolute", left: -99999, top: 0, width: 300, height: 340, overflow: "hidden", pointerEvents: "none" }}>
+                      <SnapEmbed key={verifiedUsername} username={verifiedUsername} onResult={handleVerifyResult} />
                     </div>
                   )}
 
                   <button
                     type="submit"
-                    disabled={!login.trim()}
+                    disabled={!login.trim() || (!isDemo && verifyStatus !== "success")}
                     className="ta-onb-submit"
                     style={{
                       width: "100%",
@@ -663,6 +709,31 @@ function OnboardingPageInner() {
 
             </div>
           </div>
+
+          {/* Carte 3 : confirmation (avatar Bitmoji + nom), reliee par le meme
+              connecteur pointille/points jaunes que celui Google -> Snapchat. */}
+          {!isDemo && step === "login" && verifyStatus === "success" && (
+            <>
+              <FlowConnector />
+              <div
+                className="ta-onb-card"
+                style={{
+                  width: 320,
+                  flexShrink: 0,
+                  display: "flex",
+                  flexDirection: "column",
+                  alignItems: "center",
+                  animation: "ta-onb-hint-fade 0.4s ease forwards",
+                }}
+              >
+                {/* Rognage : hauteur fixe + overflow:hidden pour ne garder que
+                    l'avatar + le nom, et masquer les boutons d'action / la banniere. */}
+                <div style={{ width: 300, height: 176, overflow: "hidden", borderRadius: 14 }}>
+                  <SnapEmbed key={verifiedUsername} username={verifiedUsername} />
+                </div>
+              </div>
+            </>
+          )}
         </div>
       </div>
     </div>

@@ -6,6 +6,7 @@ import { useSearchParams } from "next/navigation";
 import { signIn } from "next-auth/react";
 import { DEMO_EMAIL } from "@/lib/demo";
 import { useLocale } from "@/contexts/LocaleContext";
+import { useSnapWebview, openInSystemBrowser } from "@/lib/webview";
 import LanguageSwitcher from "@/components/LanguageSwitcher";
 
 const CSS = `
@@ -29,6 +30,7 @@ function GoogleIcon() {
 function LoginContent() {
   const searchParams = useSearchParams();
   const { locale, dict } = useLocale();
+  const { isWebview, isIos } = useSnapWebview();
   const callbackUrl = searchParams.get("callbackUrl") || `/${locale}/dashboard/stats`;
 
   return (
@@ -52,10 +54,40 @@ function LoginContent() {
           {dict.login.subtitle}
         </p>
 
+        {isWebview && (
+          <div style={{ background: "#0D0D0D", color: "#fff", borderRadius: 12, padding: "14px 16px", marginBottom: 14 }}>
+            <div style={{ fontSize: 13.5, fontWeight: 700, marginBottom: 4 }}>{dict.login.webviewBlockedTitle}</div>
+            <div style={{ fontSize: 12, color: "rgba(255,255,255,0.75)", lineHeight: 1.45, marginBottom: isIos ? 0 : 12 }}>
+              {isIos ? dict.pwa.webviewIosHint : dict.login.webviewBlockedDesc}
+            </div>
+            {!isIos && (
+              <button
+                type="button"
+                onClick={openInSystemBrowser}
+                style={{
+                  width: "100%",
+                  background: "#FFFC00",
+                  color: "#0D0D0D",
+                  border: "none",
+                  borderRadius: 10,
+                  padding: "11px 16px",
+                  fontSize: 13.5,
+                  fontWeight: 700,
+                  cursor: "pointer",
+                }}
+              >
+                {dict.pwa.webviewButton}
+              </button>
+            )}
+          </div>
+        )}
+
         <button
           type="button"
-          onClick={() => signIn("google", { callbackUrl })}
-          className="ta-login-google"
+          onClick={isWebview ? undefined : () => signIn("google", { callbackUrl })}
+          disabled={isWebview}
+          aria-disabled={isWebview}
+          className={isWebview ? undefined : "ta-login-google"}
           style={{
             width: "100%",
             display: "flex",
@@ -69,7 +101,8 @@ function LoginContent() {
             fontSize: 14,
             fontWeight: 600,
             color: "#0D0D0D",
-            cursor: "pointer",
+            cursor: isWebview ? "not-allowed" : "pointer",
+            opacity: isWebview ? 0.45 : 1,
           }}
         >
           <GoogleIcon />
