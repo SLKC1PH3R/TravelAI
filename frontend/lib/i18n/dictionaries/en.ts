@@ -13,6 +13,20 @@ const en: Dictionary = {
     label: "Language",
   },
 
+  pwa: {
+    webviewTitle: "Open in your browser",
+    webviewDesc: "For the full TravelAI experience, open this link in your browser.",
+    webviewButton: "Open in browser",
+    webviewIosHint: "Tap ··· in the top right, then “Open in browser”.",
+    installTitle: "Install TravelAI",
+    installDesc: "Add the app to your home screen for quick access.",
+    installButton: "Install the app",
+    iosInstallTitle: "Add TravelAI to your home screen",
+    iosInstallStep1: "Tap the Share icon",
+    iosInstallStep2: "Choose “Add to Home Screen”",
+    dismiss: "Later",
+  },
+
   nav: {
     groups: {
       produit: "Product",
@@ -285,6 +299,9 @@ const en: Dictionary = {
       placeholder: "Snapchat username",
       next: "Next",
       hint: "Tap Next to continue!",
+      previewLoading: "Looking up your profile…",
+      previewConfirm: "Is this you?",
+      previewNotFound: "Profile not found or private, double-check your username (you can still continue).",
     },
     password: {
       enterTitle: "Enter your password",

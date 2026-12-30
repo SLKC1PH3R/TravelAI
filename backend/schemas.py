@@ -75,6 +75,12 @@ class UserOut(BaseModel):
     first_carnet_export_at: datetime | None = None
 
 
+class SnapProfilePreview(BaseModel):
+    found: bool
+    avatar_url: str | None = None
+    display_name: str | None = None
+
+
 class GoogleLinkRequest(BaseModel):
     email: str
     name: str | None = None

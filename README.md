@@ -67,6 +67,46 @@ La base de donnees doit etre accessible via `DATABASE_URL`. Au demarrage, l'API 
 
 Logique : trouve/cree l'utilisateur via `anonymous_uuid` -> analyse l'image avec Gemini Vision si fournie -> trouve/cree le voyage du jour (meme ville/pays) -> cree le monument -> sauvegarde la photo si `photo_consent=true` -> enregistre la conversation -> retourne `{answer, monument_id, trip_id, monument_name}`.
 
+## Autres endpoints
+
+### `GET /snap-profile-preview?username=xxx`
+
+Apercu du profil Snapchat public avant validation du pseudo a l'onboarding.
+Le serveur (pas le client, pour contourner le CORS) recupere
+`https://www.snapchat.com/@{username}` et parse les meta-tags Open Graph
+(`og:image`, `og:title`). Reponse :
+
+```json
+{ "found": true, "avatar_url": "https://...", "display_name": "..." }
+```
+
+- `found: false` si 404, meta-tags absents, username invalide, ou erreur reseau.
+- Username valide : `^[A-Za-z0-9._-]{1,30}$` (le `@` de tete est retire).
+- Cache en memoire 24h par username pour ne pas solliciter Snapchat a chaque frappe.
+- Cote frontend : saisie debouncee (650 ms) dans l'onboarding, apercu "C'est toi ?"
+  avec avatar + nom. Ne bloque jamais la sauvegarde si `found: false`.
+
+> **Limite connue :** Snapchat bloque (HTTP 403 / WAF) les requetes serveur
+> depuis des IP non-navigateur, y compris probablement l'IP du serveur Dokploy.
+> Dans ce cas l'endpoint renvoie `found: false` et l'onboarding affiche
+> "Profil introuvable ou prive" sans casser le flux. Une recuperation fiable du
+> Bitmoji necessiterait l'integration officielle Snap (Login Kit / Bitmoji API,
+> OAuth + revue d'app). A verifier depuis l'IP de prod avant de compter dessus.
+
+## PWA (manifest, service worker, installation)
+
+- `frontend/public/manifest.webmanifest` : nom, icones (192/512 + maskable),
+  `display: standalone`, `theme_color`, `start_url`.
+- `frontend/public/sw.js` : service worker minimal (network-first sur les
+  navigations same-origin, n'intercepte jamais l'API backend). Enregistre par
+  `components/PwaLayer.tsx`.
+- `components/PwaLayer.tsx` (monte dans `app/[locale]/layout.tsx`) :
+  - banniere "Ouvre dans ton navigateur" si webview Snapchat detectee (user-agent),
+  - bouton "Installer l'application" via `beforeinstallprompt` (Android/Chrome),
+  - tutoriel Partager -> Ecran d'accueil sur iOS/Safari.
+- Page `/{locale}/snapcode` : code a scanner (QR vers la PWA, avec tentative de
+  Snapcode Snap en superposition) + bouton de telechargement PNG.
+
 ## Deploiement sur Dokploy
 
 Ce repo est concu pour etre deploye tel quel via Dokploy (Docker Compose) :

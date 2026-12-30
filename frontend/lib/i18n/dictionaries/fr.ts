@@ -11,6 +11,20 @@ const fr = {
     label: "Langue",
   },
 
+  pwa: {
+    webviewTitle: "Ouvre dans ton navigateur",
+    webviewDesc: "Pour profiter de toute l'expérience TravelAI, ouvre ce lien dans ton navigateur.",
+    webviewButton: "Ouvrir dans le navigateur",
+    webviewIosHint: "Appuie sur ··· en haut à droite, puis « Ouvrir dans le navigateur ».",
+    installTitle: "Installe TravelAI",
+    installDesc: "Ajoute l'app à ton écran d'accueil pour un accès rapide.",
+    installButton: "Installer l'application",
+    iosInstallTitle: "Ajoute TravelAI à ton écran d'accueil",
+    iosInstallStep1: "Appuie sur l'icône Partager",
+    iosInstallStep2: "Choisis « Sur l'écran d'accueil »",
+    dismiss: "Plus tard",
+  },
+
   nav: {
     groups: {
       produit: "Produit",
@@ -283,6 +297,9 @@ const fr = {
       placeholder: "nom d'utilisateur Snapchat",
       next: "Suivant",
       hint: "Appuie sur Suivant pour continuer !",
+      previewLoading: "Recherche de ton profil…",
+      previewConfirm: "C'est toi ?",
+      previewNotFound: "Profil introuvable ou privé, vérifie ton pseudo (tu peux continuer quand même).",
     },
     password: {
       enterTitle: "Saisir le mot de passe",
