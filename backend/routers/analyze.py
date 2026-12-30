@@ -51,14 +51,24 @@ def get_or_create_trip(db: Session, user: models.User, country: str, city: str) 
     return trip
 
 
-@router.post("", response_model=schemas.AnalyzeResponse)
+@router.api_route("", methods=["GET", "POST"], response_model=schemas.AnalyzeResponse)
 async def analyze(request: Request, db: Session = Depends(get_db)):
     body_bytes = await request.body()
     import logging
     logger = logging.getLogger("analyze")
+    logger.warning(
+        f"[ANALYZE TEST] method={request.method} body_len={len(body_bytes)} "
+        f"content_type={request.headers.get('content-type')}"
+    )
     logger.warning(f"SNAP_DEBUG headers={dict(request.headers)} body={body_bytes[:300]}")
+
+    if len(body_bytes) == 0:
+        return JSONResponse(status_code=200, content={"status": "no_body_received", "method": request.method})
+
     try:
-        payload = schemas.AnalyzeRequest(**json.loads(body_bytes))
+        raw = json.loads(body_bytes)
+        logger.warning(f"[ANALYZE TEST] image_base64 length={len(raw.get('image_base64') or '')}")
+        payload = schemas.AnalyzeRequest(**raw)
     except Exception as e:
         logger.warning(f"SNAP_DEBUG parse_error={e} body={body_bytes[:300]}")
         return JSONResponse(status_code=422, content={"detail": str(e)})
