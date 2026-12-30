@@ -1,61 +1,58 @@
 "use client";
 
-import { useEffect, useRef } from "react";
-
-const EMBED_SRC = "https://www.snapchat.com/embed.js";
+import { useEffect } from "react";
 
 /**
- * embed.js ne retraite que les <blockquote.snapchat-embed> presents au chargement
- * initial. Quand on remonte un blockquote (nouveau pseudo), on force un retraitement :
- * via une API globale si embed.js en expose une, sinon en re-injectant le script.
+ * Widget d'embed officiel Snapchat.
+ *
+ * embed.js (https://www.snapchat.com/embed.js) :
+ *  - cherche les <blockquote class="snapchat-embed">,
+ *  - lit data-snapchat-embed-url / -width / -height,
+ *  - cree une <iframe src={cette URL}> et REMPLACE le blockquote par l'iframe,
+ *  - expose le retraitement via window.dispatchEvent(new Event("loadEmbed")).
+ *
+ * Comme embed.js remplace le blockquote hors de React, on encapsule le
+ * blockquote dans un <div> que React controle : au remount (key={username}
+ * cote parent) React retire ce div et tout son contenu (y compris l'iframe
+ * injectee), puis remonte un blockquote neuf.
+ *
+ * L'URL doit etre passee telle quelle (PAS de encodeURIComponent sur l'URL
+ * complete) : embed.js la met directement dans iframe.src.
  */
-function reprocessSnapEmbeds() {
-  const w = window as unknown as Record<string, any>;
-  const candidates = [
-    w.snapchat?.embeds?.process,
-    w.snapchat?.embed?.process,
-    w.snapchat?.process,
-    w.SnapKit?.embeds?.process,
-  ];
-  const fn = candidates.find((c) => typeof c === "function");
-  if (fn) {
-    try {
-      fn();
-      return;
-    } catch {
-      /* repli sur la re-injection */
-    }
-  }
-  const s = document.createElement("script");
-  s.src = `${EMBED_SRC}?_=${Date.now()}`;
-  s.async = true;
-  s.onload = () => s.remove();
-  s.onerror = () => s.remove();
-  document.body.appendChild(s);
-}
-
 export default function SnapEmbed({ username }: { username: string }) {
-  const ref = useRef<HTMLQuoteElement>(null);
+  const clean = username.trim();
+  const profileUrl = `https://www.snapchat.com/@${clean}`;
+  const embedUrl = `${profileUrl}/embed`;
 
-  // key={username} cote parent => ce composant est remonte a chaque pseudo,
-  // donc cet effet se rejoue et retraite le nouveau blockquote.
+  // Log de la valeur exacte injectee, juste avant le rendu (demande de debug).
+  if (typeof window !== "undefined") {
+    // eslint-disable-next-line no-console
+    console.log("[SnapEmbed] data-snapchat-embed-url =", JSON.stringify(embedUrl));
+  }
+
   useEffect(() => {
-    const t = setTimeout(reprocessSnapEmbeds, 80);
+    // Le blockquote vient d'etre (re)monte : on demande a embed.js de le traiter.
+    const t = setTimeout(() => {
+      try {
+        window.dispatchEvent(new Event("loadEmbed"));
+      } catch {
+        /* embed.js pas encore charge : il traitera le blockquote a son chargement */
+      }
+    }, 60);
     return () => clearTimeout(t);
-  }, [username]);
-
-  const profileUrl = `https://www.snapchat.com/@${encodeURIComponent(username)}`;
+  }, [clean]);
 
   return (
-    <blockquote
-      ref={ref}
-      className="snapchat-embed"
-      data-snapchat-embed-url={`${profileUrl}/embed`}
-      data-snapchat-embed-width="300"
-      data-snapchat-embed-height="340"
-      style={{ margin: 0 }}
-    >
-      <a href={profileUrl}>@{username}</a>
-    </blockquote>
+    <div>
+      <blockquote
+        className="snapchat-embed"
+        data-snapchat-embed-url={embedUrl}
+        data-snapchat-embed-width="300"
+        data-snapchat-embed-height="340"
+        style={{ margin: 0 }}
+      >
+        <a href={profileUrl}>@{clean}</a>
+      </blockquote>
+    </div>
   );
 }
