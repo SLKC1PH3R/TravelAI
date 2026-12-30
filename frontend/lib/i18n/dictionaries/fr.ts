@@ -297,9 +297,8 @@ const fr = {
       placeholder: "nom d'utilisateur Snapchat",
       next: "Suivant",
       hint: "Appuie sur Suivant pour continuer !",
-      previewLoading: "Recherche de ton profil…",
-      previewConfirm: "C'est toi ?",
-      previewNotFound: "Profil introuvable ou privé, vérifie ton pseudo (tu peux continuer quand même).",
+      previewHint: "Vérifie que c'est bien toi avant de continuer",
+      previewNotFound: "Profil introuvable ou privé",
     },
     password: {
       enterTitle: "Saisir le mot de passe",

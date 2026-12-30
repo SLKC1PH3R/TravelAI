@@ -67,31 +67,26 @@ La base de donnees doit etre accessible via `DATABASE_URL`. Au demarrage, l'API 
 
 Logique : trouve/cree l'utilisateur via `anonymous_uuid` -> analyse l'image avec Gemini Vision si fournie -> trouve/cree le voyage du jour (meme ville/pays) -> cree le monument -> sauvegarde la photo si `photo_consent=true` -> enregistre la conversation -> retourne `{answer, monument_id, trip_id, monument_name}`.
 
-## Autres endpoints
+## Apercu du profil Snapchat (onboarding)
 
-### `GET /snap-profile-preview?username=xxx`
+L'onboarding affiche un apercu du profil Snapchat via le **widget d'embed officiel**
+(`components/SnapEmbed.tsx`), cote client :
 
-Apercu du profil Snapchat public avant validation du pseudo a l'onboarding.
-Le serveur (pas le client, pour contourner le CORS) recupere
-`https://www.snapchat.com/@{username}` et parse les meta-tags Open Graph
-(`og:image`, `og:title`). Reponse :
+- `<blockquote class="snapchat-embed" data-snapchat-embed-url="https://www.snapchat.com/@{username}/embed" ...>`
+  au format compact (300x340), monte apres un debounce de 650 ms sur la saisie.
+- Le script `https://www.snapchat.com/embed.js` est charge une seule fois
+  (`next/script`, strategie `lazyOnload`) dans `onboarding/page.tsx`.
+- embed.js ne retraite que les blockquotes presents au chargement : on remonte
+  donc le blockquote a chaque pseudo (`key={username}`) et on force un
+  retraitement (API globale de embed.js si disponible, sinon re-injection du script).
+- Message sous le widget : "Verifie que c'est bien toi avant de continuer".
+  Les profils inexistants/prives sont geres par le widget lui-meme.
 
-```json
-{ "found": true, "avatar_url": "https://...", "display_name": "..." }
-```
-
-- `found: false` si 404, meta-tags absents, username invalide, ou erreur reseau.
-- Username valide : `^[A-Za-z0-9._-]{1,30}$` (le `@` de tete est retire).
-- Cache en memoire 24h par username pour ne pas solliciter Snapchat a chaque frappe.
-- Cote frontend : saisie debouncee (650 ms) dans l'onboarding, apercu "C'est toi ?"
-  avec avatar + nom. Ne bloque jamais la sauvegarde si `found: false`.
-
-> **Limite connue :** Snapchat bloque (HTTP 403 / WAF) les requetes serveur
-> depuis des IP non-navigateur, y compris probablement l'IP du serveur Dokploy.
-> Dans ce cas l'endpoint renvoie `found: false` et l'onboarding affiche
-> "Profil introuvable ou prive" sans casser le flux. Une recuperation fiable du
-> Bitmoji necessiterait l'integration officielle Snap (Login Kit / Bitmoji API,
-> OAuth + revue d'app). A verifier depuis l'IP de prod avant de compter dessus.
+> Note : l'ancienne approche par scraping serveur (`GET /snap-profile-preview`,
+> parsing des meta-tags Open Graph) a ete retiree. Snapchat bloque (HTTP 403 / WAF)
+> les requetes serveur depuis des IP non-navigateur, donc elle ne pouvait pas
+> fonctionner de maniere fiable. Le widget d'embed s'execute dans le navigateur
+> de l'utilisateur et contourne ce probleme.
 
 ## PWA (manifest, service worker, installation)
 

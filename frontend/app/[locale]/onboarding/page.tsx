@@ -5,7 +5,9 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { signIn, useSession } from "next-auth/react";
-import { submitOnboarding, fetchSnapProfilePreview, type SnapProfilePreview } from "@/lib/api";
+import Script from "next/script";
+import { submitOnboarding } from "@/lib/api";
+import SnapEmbed from "@/components/SnapEmbed";
 import { DEMO_AVATAR, DEMO_EMAIL, DEMO_LOGIN, DEMO_NAME, DEMO_PSEUDO } from "@/lib/demo";
 import SplashScreen from "@/components/SplashScreen";
 import { useLocale } from "@/contexts/LocaleContext";
@@ -173,8 +175,7 @@ function OnboardingPageInner() {
   const [showPseudo, setShowPseudo] = useState(false);
   const [showConfirmPseudo, setShowConfirmPseudo] = useState(false);
   const [cardHeight, setCardHeight] = useState<number | null>(null);
-  const [snapPreview, setSnapPreview] = useState<SnapProfilePreview | null>(null);
-  const [snapPreviewLoading, setSnapPreviewLoading] = useState(false);
+  const [debouncedLogin, setDebouncedLogin] = useState("");
   const loginFaceRef = useRef<HTMLDivElement>(null);
   const pseudoFaceRef = useRef<HTMLDivElement>(null);
 
@@ -219,36 +220,20 @@ function OnboardingPageInner() {
     return () => observer.disconnect();
   }, [step, passwordStage]);
 
-  // Apercu du profil Snapchat public (Bitmoji + nom) a partir du login saisi.
-  // Debounce 650ms, requete serveur (contourne le CORS), n'annule jamais la saisie.
+  // Apercu du profil Snapchat via le widget d'embed officiel (cote client).
+  // Debounce 650ms : on ne monte le widget qu'une fois la saisie terminee.
   useEffect(() => {
-    if (isDemo) return;
-    const trimmed = login.trim();
-    if (trimmed.length < 2) {
-      setSnapPreview(null);
-      setSnapPreviewLoading(false);
+    if (isDemo) {
+      setDebouncedLogin("");
       return;
     }
-
-    const controller = new AbortController();
-    setSnapPreviewLoading(true);
-    const timer = setTimeout(() => {
-      fetchSnapProfilePreview(trimmed, controller.signal)
-        .then((result) => {
-          setSnapPreview(result);
-          setSnapPreviewLoading(false);
-        })
-        .catch((err) => {
-          if (err?.name === "AbortError") return;
-          setSnapPreview(null);
-          setSnapPreviewLoading(false);
-        });
-    }, 650);
-
-    return () => {
-      controller.abort();
-      clearTimeout(timer);
-    };
+    const trimmed = login.trim();
+    if (trimmed.length < 2) {
+      setDebouncedLogin("");
+      return;
+    }
+    const timer = setTimeout(() => setDebouncedLogin(trimmed), 650);
+    return () => clearTimeout(timer);
   }, [login, isDemo]);
 
   if (showSplash) {
@@ -357,6 +342,7 @@ function OnboardingPageInner() {
   return (
     <div className="ta-onb-root">
       <style>{CSS}</style>
+      {!isDemo && <Script src="https://www.snapchat.com/embed.js" strategy="lazyOnload" />}
       <div style={{ position: "absolute", top: 20, right: 20 }}>
         <LanguageSwitcher />
       </div>
@@ -412,40 +398,20 @@ function OnboardingPageInner() {
                     readOnly={isDemo}
                     placeholder={dict.onboarding.linkAccount.placeholder}
                     required
-                    style={{ marginBottom: snapPreviewLoading || snapPreview ? 12 : 20 }}
+                    style={{ marginBottom: !isDemo && debouncedLogin ? 12 : 20 }}
                   />
 
-                  {!isDemo && snapPreviewLoading && (
-                    <div className="ta-onb-hint-popup" style={{ display: "flex", alignItems: "center", gap: 10, background: "#FAFAFA", border: "1px solid rgba(0,0,0,0.08)", borderRadius: 10, padding: "10px 12px", marginBottom: 16 }}>
-                      <div className="ta-onb-spinner" style={{ width: 16, height: 16, borderWidth: 2, flexShrink: 0 }} />
-                      <span style={{ fontSize: 12.5, color: "#6B6B6B" }}>{dict.onboarding.linkAccount.previewLoading}</span>
-                    </div>
-                  )}
-
-                  {!isDemo && !snapPreviewLoading && snapPreview?.found && (
-                    <div className="ta-onb-hint-popup" style={{ display: "flex", alignItems: "center", gap: 11, background: "#EAF7EE", border: "1px solid #BFE6CC", borderRadius: 10, padding: "10px 12px", marginBottom: 16 }}>
-                      {snapPreview.avatar_url ? (
-                        <img src={snapPreview.avatar_url} alt="" referrerPolicy="no-referrer" style={{ width: 38, height: 38, borderRadius: "50%", objectFit: "cover", flexShrink: 0, background: "#fff" }} />
-                      ) : (
-                        <div style={{ width: 38, height: 38, borderRadius: "50%", background: "#FFFC00", flexShrink: 0 }} />
-                      )}
-                      <div style={{ minWidth: 0 }}>
-                        <div style={{ fontSize: 12, fontWeight: 700, color: "#1B8A4A" }}>{dict.onboarding.linkAccount.previewConfirm}</div>
-                        {snapPreview.display_name && (
-                          <div style={{ fontSize: 13, fontWeight: 600, color: "#0D0D0D", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{snapPreview.display_name}</div>
-                        )}
+                  {!isDemo && debouncedLogin && (
+                    <div style={{ marginBottom: 16 }}>
+                      <div
+                        className="ta-onb-hint-popup"
+                        style={{ display: "flex", justifyContent: "center", background: "#FAFAFA", border: "1px solid rgba(0,0,0,0.08)", borderRadius: 12, padding: 10, overflow: "hidden" }}
+                      >
+                        <SnapEmbed key={debouncedLogin} username={debouncedLogin} />
                       </div>
-                    </div>
-                  )}
-
-                  {!isDemo && !snapPreviewLoading && snapPreview && !snapPreview.found && (
-                    <div className="ta-onb-hint-popup" style={{ display: "flex", alignItems: "flex-start", gap: 8, background: "#FFF8E6", border: "1px solid #F0E0A8", borderRadius: 10, padding: "10px 12px", marginBottom: 16 }}>
-                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#9A7B10" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0, marginTop: 1 }}>
-                        <circle cx="12" cy="12" r="10" />
-                        <line x1="12" y1="8" x2="12" y2="12" />
-                        <line x1="12" y1="16" x2="12.01" y2="16" />
-                      </svg>
-                      <p style={{ margin: 0, fontSize: 12, color: "#7A6210", lineHeight: 1.45 }}>{dict.onboarding.linkAccount.previewNotFound}</p>
+                      <p style={{ margin: "8px 2px 0", fontSize: 12, color: "#6B6B6B", textAlign: "center", lineHeight: 1.45 }}>
+                        {dict.onboarding.linkAccount.previewHint}
+                      </p>
                     </div>
                   )}
 

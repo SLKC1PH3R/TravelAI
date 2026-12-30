@@ -4,7 +4,7 @@ from fastapi.middleware.cors import CORSMiddleware
 import models
 from config import settings
 from database import Base, SessionLocal, engine
-from routers import admin, analyze, carnet, conversations, monuments, photos, snap, trips, users
+from routers import admin, analyze, carnet, conversations, monuments, photos, trips, users
 
 app = FastAPI(title="TravelAI API")
 
@@ -24,7 +24,6 @@ app.include_router(photos.router)
 app.include_router(conversations.router)
 app.include_router(carnet.router)
 app.include_router(admin.router)
-app.include_router(snap.router)
 
 
 def seed_demo_user() -> None:

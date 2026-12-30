@@ -299,9 +299,8 @@ const en: Dictionary = {
       placeholder: "Snapchat username",
       next: "Next",
       hint: "Tap Next to continue!",
-      previewLoading: "Looking up your profile…",
-      previewConfirm: "Is this you?",
-      previewNotFound: "Profile not found or private, double-check your username (you can still continue).",
+      previewHint: "Make sure this is you before continuing",
+      previewNotFound: "Profile not found or private",
     },
     password: {
       enterTitle: "Enter your password",

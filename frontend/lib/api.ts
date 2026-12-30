@@ -174,19 +174,6 @@ export function submitOnboarding(params: {
   });
 }
 
-export type SnapProfilePreview = {
-  found: boolean;
-  avatar_url: string | null;
-  display_name: string | null;
-};
-
-export function fetchSnapProfilePreview(
-  username: string,
-  signal?: AbortSignal
-): Promise<SnapProfilePreview> {
-  return request(`/snap-profile-preview?username=${encodeURIComponent(username)}`, { signal });
-}
-
 export type AdminUser = {
   id: string;
   email: string | null;
